@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from app.core.scenario import ScenarioConfig, get_scenario, list_scenarios
-from app.schemas.schemas import ScenarioOut
+from app.schemas.schemas import FireSourceOut, ScenarioFullOut, ScenarioOut, ScheduledEventOut
 
 
 def to_scenario_out(scenario: ScenarioConfig) -> ScenarioOut:
@@ -25,3 +25,27 @@ def list_scenario_out() -> list[ScenarioOut]:
 
 def get_scenario_out(scenario_id: str) -> ScenarioOut:
     return to_scenario_out(get_scenario(scenario_id))
+
+
+def to_scenario_full_out(scenario: ScenarioConfig) -> ScenarioFullOut:
+    base = to_scenario_out(scenario)
+    return ScenarioFullOut(
+        **base.model_dump(),
+        seed=scenario.seed,
+        npc_spawn_node=scenario.npc_spawn_node,
+        smoke_generation_rate=scenario.smoke_generation_rate,
+        fire_sources=[
+            FireSourceOut(
+                node_id=f.node_id, intensity=f.intensity, growth_rate=f.growth_rate,
+                fuel=f.fuel, influence_radius=f.influence_radius,
+            )
+            for f in scenario.fire_sources
+        ],
+        scheduled_events=[
+            ScheduledEventOut(time_s=e.time_s, kind=e.kind, params=e.params) for e in scenario.scheduled_events
+        ],
+    )
+
+
+def get_scenario_full_out(scenario_id: str) -> ScenarioFullOut:
+    return to_scenario_full_out(get_scenario(scenario_id))

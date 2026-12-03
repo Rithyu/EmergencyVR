@@ -18,6 +18,28 @@ class ScenarioOut(BaseModel):
     fire_source_count: int
 
 
+class FireSourceOut(BaseModel):
+    node_id: str
+    intensity: float
+    growth_rate: float
+    fuel: float
+    influence_radius: float
+
+
+class ScheduledEventOut(BaseModel):
+    time_s: float
+    kind: str
+    params: dict[str, Any]
+
+
+class ScenarioFullOut(ScenarioOut):
+    seed: int
+    npc_spawn_node: str
+    smoke_generation_rate: float
+    fire_sources: list[FireSourceOut]
+    scheduled_events: list[ScheduledEventOut]
+
+
 class TraineeCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
 

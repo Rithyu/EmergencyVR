@@ -17,7 +17,7 @@ app = FastAPI(title="EmergencyVR Training Backend", version="1.0.0", lifespan=li
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=["http://localhost:5190", "http://127.0.0.1:5190"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
