@@ -38,7 +38,11 @@ def _unsafe_count(run: ScenarioRun, path: list[str]) -> int:
 
 
 def _hazard_exposure_of(run: ScenarioRun, path: list[str]) -> float:
-    return sum(run.fire.risk_at(n) + run.smoke.risk_at(n) for n in path)
+    # Exclude the start node, matching the convention find_route() itself uses
+    # for hazard_exposure (RouteResult.hazard_exposure accumulates only over
+    # nodes entered after the start), so baseline and hazard-aware exposure
+    # are measured the same way and the comparison is apples-to-apples.
+    return sum(run.fire.risk_at(n) + run.smoke.risk_at(n) for n in path[1:])
 
 
 def benchmark_scenario(scenario: ScenarioConfig, start_node: str, sample_times: list[float]) -> list[BenchmarkRow]:
