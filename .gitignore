@@ -21,3 +21,5 @@ Thumbs.db
 
 # Env
 .env
+frontend/tsconfig.tsbuildinfo
+frontend/*.tsbuildinfo
