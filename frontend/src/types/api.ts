@@ -9,6 +9,7 @@ export interface ScenarioSummary {
   requires_equipment_interaction: boolean;
   npc_count: number;
   fire_source_count: number;
+  building_id: string;
 }
 
 export interface FireSourceSpec {
@@ -133,6 +134,59 @@ export interface BenchmarkDetail {
   summary: Record<string, number>;
   row_count: number;
   rows: BenchmarkRow[];
+}
+
+export interface RoomSummary {
+  id: string;
+  name: string;
+  floor: number;
+  flammable: string;
+}
+
+export interface BuildingSummary {
+  id: string;
+  name: string;
+  description: string;
+  is_builtin: boolean;
+  room_count: number;
+  floor_count: number;
+  created_at: string;
+}
+
+export interface BuildingDetail extends BuildingSummary {
+  graph: Record<string, any>;
+  rooms: RoomSummary[];
+}
+
+export interface BuildingValidateResult {
+  valid: boolean;
+  errors: string[];
+  room_count: number;
+  floor_count: number;
+  exit_count: number;
+  assembly_count: number;
+}
+
+export interface FireSourceCreate {
+  node_id: string;
+  intensity?: number;
+  growth_rate?: number;
+  fuel?: number;
+  influence_radius?: number;
+}
+
+export interface CustomScenarioCreate {
+  name: string;
+  description?: string;
+  difficulty?: "beginner" | "intermediate" | "advanced";
+  guided?: boolean;
+  objectives?: string[];
+  estimated_minutes?: number;
+  fire_sources: FireSourceCreate[];
+  npc_count?: number;
+  npc_spawn_node: string;
+  smoke_generation_rate?: number;
+  requires_equipment_interaction?: boolean;
 }
 
 export interface ReplayData {

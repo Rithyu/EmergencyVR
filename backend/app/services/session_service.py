@@ -7,17 +7,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.assessment import derive_metrics, score_session
-from app.core.graph import get_building_graph
 from app.core.pathfinding import RouteResult
-from app.core.scenario import get_scenario
 from app.core.simulation import ScenarioRun, verify_session
 from app.models.models import AssessmentResult, MovementSample, SessionEvent, TrainingSession
 from app.schemas.schemas import EventIn, MovementSampleIn, RouteOut
+from app.services import building_service, scenario_service
 
 
 def create_session(db: Session, trainee_id: int, scenario_id: str, start_node: str) -> tuple[TrainingSession, RouteResult]:
-    scenario = get_scenario(scenario_id)
-    run = ScenarioRun.start(scenario)
+    scenario = scenario_service.resolve_scenario(db, scenario_id)
+    graph = building_service.resolve_graph(db, scenario.building_id)
+    run = ScenarioRun.start(scenario, graph=graph)
     initial_route = run.route_from(start_node)
 
     session = TrainingSession(
@@ -77,8 +77,8 @@ def complete_session(db: Session, session_id: int, outcome: str) -> AssessmentRe
     if session is None:
         raise ValueError(f"Session {session_id} not found")
 
-    scenario = get_scenario(session.scenario_id)
-    graph = get_building_graph()
+    scenario = scenario_service.resolve_scenario(db, session.scenario_id)
+    graph = building_service.resolve_graph(db, scenario.building_id)
 
     movement_log = [
         {"t": m.t, "node_id": m.node_id}
@@ -91,7 +91,7 @@ def complete_session(db: Session, session_id: int, outcome: str) -> AssessmentRe
     interaction_log.append({"t": interaction_log[-1]["t"] if interaction_log else 0.0, "kind": "session_end", "payload": {"outcome": outcome}})
 
     events, recommended_path, optimal_distance = verify_session(
-        scenario, movement_log, interaction_log, start_node=session.start_node
+        scenario, movement_log, interaction_log, start_node=session.start_node, graph=graph
     )
     metrics = derive_metrics(events, graph, scenario)
     result = score_session(metrics, scenario, recommended_path, optimal_distance)
@@ -119,7 +119,8 @@ def get_replay(db: Session, session_id: int) -> dict:
     session = db.get(TrainingSession, session_id)
     if session is None:
         raise ValueError(f"Session {session_id} not found")
-    scenario = get_scenario(session.scenario_id)
+    scenario = scenario_service.resolve_scenario(db, session.scenario_id)
+    graph = building_service.resolve_graph(db, scenario.building_id)
 
     movement = [
         {"t": m.t, "node_id": m.node_id}
@@ -133,7 +134,7 @@ def get_replay(db: Session, session_id: int) -> dict:
     duration = max([m["t"] for m in movement] + [e["timestamp_s"] for e in events] + [10.0])
     from app.core.simulation import run_timeline
 
-    timeline = run_timeline(scenario, duration_s=duration, start_node=session.start_node)
+    timeline = run_timeline(scenario, duration_s=duration, start_node=session.start_node, graph=graph)
     hazard_timeline = [
         {
             "t": snap.t,

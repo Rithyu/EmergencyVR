@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 
 import NavBar from "@/components/layout/NavBar";
 import Dashboard from "@/pages/Dashboard";
+import MyBuildings from "@/pages/MyBuildings";
 import PerformanceAnalysis from "@/pages/PerformanceAnalysis";
 import ReplayHeatmap from "@/pages/ReplayHeatmap";
 import ResearchComparison from "@/pages/ResearchComparison";
@@ -47,6 +48,14 @@ export default function App() {
             element={
               <RequireTrainee>
                 <Simulation />
+              </RequireTrainee>
+            }
+          />
+          <Route
+            path="/my-buildings"
+            element={
+              <RequireTrainee>
+                <MyBuildings />
               </RequireTrainee>
             }
           />

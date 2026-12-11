@@ -23,3 +23,7 @@ Thumbs.db
 .env
 frontend/tsconfig.tsbuildinfo
 frontend/*.tsbuildinfo
+
+# Local dev server logs
+backend/.dev_backend.log
+frontend/.dev_frontend.log

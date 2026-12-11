@@ -33,7 +33,7 @@ export default function Building({ graph, blockedEdges }: BuildingProps) {
 
       {/* Emergency/general ceiling lighting - one fixture per room. */}
       {graph.rooms
-        .filter((r) => r.id !== "stair_bottom" && r.id !== "stair_top")
+        .filter((r) => graph.nodes.get(r.id)?.type !== "stair")
         .map((r) => {
           const [x0, z0, x1, z1] = r.rect;
           const y = r.floor * graph.floorHeight;

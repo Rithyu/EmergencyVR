@@ -5,7 +5,7 @@
 // actually computes the score - see ARCHITECTURE.md.
 import { create } from "zustand";
 
-import { getBuildingGraph } from "@/navigation/graph";
+import { assemblyNodeIds, exitNodeIds, getBuildingGraph, setActiveBuildingGraph } from "@/navigation/graph";
 import { nodeAtPosition } from "@/navigation/locate";
 import { findRoute, RouteResult } from "@/navigation/pathfinding";
 import { api } from "@/services/api";
@@ -14,8 +14,6 @@ import { NPCEngine } from "@/simulation/npc";
 import { SmokeEngine } from "@/simulation/smoke";
 import type { AssessmentOut, EventPayload, MovementSamplePayload, ScenarioFull } from "@/types/api";
 
-export const EXIT_IDS = ["exit_a", "exit_b"];
-export const GOAL_IDS = ["assembly"];
 export const FIXED_DT = 1 / 30;
 
 export interface DecisionPoint {
@@ -47,7 +45,7 @@ interface SimulationState {
   lastMovementSampleAt: number;
   eventCounter: number;
 
-  initSession: (scenario: ScenarioFull, sessionId: number, startNode: string) => void;
+  initSession: (scenario: ScenarioFull, sessionId: number, startNode: string) => Promise<void>;
   tick: (dt: number) => void;
   recordMovementIfMoved: (pos: [number, number, number], simTime: number) => void;
   recordInteraction: (kind: string, payload?: Record<string, any>) => void;
@@ -84,7 +82,13 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
   lastMovementSampleAt: -999,
   eventCounter: 0,
 
-  initSession: (scenario, sessionId, startNode) => {
+  initSession: async (scenario, sessionId, startNode) => {
+    if (scenario.building_id && scenario.building_id !== "default") {
+      const building = await api.getBuilding(scenario.building_id);
+      setActiveBuildingGraph(building.graph);
+    } else {
+      setActiveBuildingGraph();
+    }
     const graph = getBuildingGraph();
     const fire = new FireEngine(graph);
     for (const spec of scenario.fire_sources) {
@@ -97,7 +101,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       });
     }
     const smoke = new SmokeEngine(graph, scenario.smoke_generation_rate);
-    const npcs = new NPCEngine(graph, EXIT_IDS);
+    const npcs = new NPCEngine(graph, exitNodeIds(graph));
     if (scenario.npc_count > 0) npcs.spawn(scenario.npc_spawn_node, scenario.npc_count);
 
     set({
@@ -143,7 +147,7 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
     s.smoke.step(dt, s.fire);
     s.npcs.step(dt, blockedEdges);
 
-    const route = findRoute(s.graph, s.playerNodeId, GOAL_IDS, {
+    const route = findRoute(s.graph, s.playerNodeId, assemblyNodeIds(s.graph), {
       fireRisk: s.fire.nodeIntensity,
       smokeRisk: s.smoke.density,
       congestion: s.npcs.congestion,

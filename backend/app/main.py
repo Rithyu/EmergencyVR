@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import routes_benchmarks, routes_health, routes_scenarios, routes_sessions, routes_trainees
+from app.api import routes_benchmarks, routes_buildings, routes_health, routes_scenarios, routes_sessions, routes_trainees
 from app.database.session import init_db
 
 
@@ -29,3 +29,4 @@ app.include_router(routes_scenarios.router, prefix="/api")
 app.include_router(routes_trainees.router, prefix="/api")
 app.include_router(routes_sessions.router, prefix="/api")
 app.include_router(routes_benchmarks.router, prefix="/api")
+app.include_router(routes_buildings.router, prefix="/api")

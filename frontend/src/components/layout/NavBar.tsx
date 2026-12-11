@@ -5,6 +5,7 @@ import { useTraineeStore } from "@/stores/traineeStore";
 const LINKS = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/scenarios", label: "Scenarios" },
+  { to: "/my-buildings", label: "My Buildings" },
   { to: "/research", label: "Research" },
   { to: "/settings", label: "Settings" },
 ];

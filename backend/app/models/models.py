@@ -113,3 +113,39 @@ class UserPreference(Base):
     accessibility: Mapped[dict] = mapped_column(JSON, default=dict)
 
     trainee: Mapped[TraineeProfile] = relationship(back_populates="preference")
+
+
+class Building(Base):
+    __tablename__ = "buildings"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(String(500), default="")
+    graph: Mapped[dict] = mapped_column(JSON)
+    is_builtin: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+    scenarios: Mapped[list["CustomScenario"]] = relationship(back_populates="building", cascade="all, delete-orphan")
+
+
+class CustomScenario(Base):
+    __tablename__ = "custom_scenarios"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    building_id: Mapped[str] = mapped_column(ForeignKey("buildings.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(String(500), default="")
+    difficulty: Mapped[str] = mapped_column(String(20), default="intermediate")
+    guided: Mapped[bool] = mapped_column(default=True)
+    objectives: Mapped[list] = mapped_column(JSON, default=list)
+    estimated_minutes: Mapped[int] = mapped_column(Integer, default=5)
+    fire_sources: Mapped[list] = mapped_column(JSON)
+    npc_count: Mapped[int] = mapped_column(Integer, default=0)
+    npc_spawn_node: Mapped[str] = mapped_column(String(64))
+    smoke_generation_rate: Mapped[float] = mapped_column(Float, default=0.3)
+    scheduled_events: Mapped[list] = mapped_column(JSON, default=list)
+    requires_equipment_interaction: Mapped[bool] = mapped_column(default=False)
+    seed: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+    building: Mapped[Building] = relationship(back_populates="scenarios")

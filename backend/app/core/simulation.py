@@ -20,8 +20,14 @@ from app.core.scenario import ScenarioConfig
 from app.core.smoke import SmokeEngine
 
 FIXED_DT = 0.5
-EXIT_IDS = ["exit_a", "exit_b"]
-GOAL_IDS = ["assembly"]
+
+
+def exit_ids(graph: BuildingGraph) -> list[str]:
+    return [n.id for n in graph.nodes.values() if n.type == "exit"]
+
+
+def goal_ids(graph: BuildingGraph) -> list[str]:
+    return [n.id for n in graph.nodes.values() if n.type == "assembly"]
 
 
 @dataclass
@@ -56,7 +62,7 @@ class ScenarioRun:
                 influence_radius=spec.influence_radius,
             )
         smoke = SmokeEngine(graph=graph, generation_rate=scenario.smoke_generation_rate)
-        npcs = NPCEngine(graph=graph, exit_ids=EXIT_IDS)
+        npcs = NPCEngine(graph=graph, exit_ids=exit_ids(graph))
         if scenario.npc_count:
             npcs.spawn(scenario.npc_spawn_node, scenario.npc_count)
         return cls(graph=graph, fire=fire, smoke=smoke, npcs=npcs)
@@ -80,7 +86,7 @@ class ScenarioRun:
         return find_route(
             self.graph,
             start_node,
-            GOAL_IDS,
+            goal_ids(self.graph),
             fire_risk=self.fire.node_intensity,
             smoke_risk=self.smoke.density,
             congestion=self.npcs.congestion,
@@ -90,14 +96,16 @@ class ScenarioRun:
         )
 
     def baseline_route_from(self, start_node: str) -> RouteResult:
-        return find_route(self.graph, start_node, GOAL_IDS, blocked_edges=self.blocked_edges, hazard_aware=False)
+        return find_route(self.graph, start_node, goal_ids(self.graph), blocked_edges=self.blocked_edges, hazard_aware=False)
 
 
-def run_timeline(scenario: ScenarioConfig, duration_s: float, start_node: str) -> list[TickSnapshot]:
+def run_timeline(
+    scenario: ScenarioConfig, duration_s: float, start_node: str, graph: BuildingGraph | None = None
+) -> list[TickSnapshot]:
     """Precomputes the full deterministic hazard timeline for a scenario - used by the
     replay/heatmap page and the benchmark suite. Reproducible for a given scenario+seed
     because every model parameter comes from the scenario config, not randomness."""
-    run = ScenarioRun.start(scenario)
+    run = ScenarioRun.start(scenario, graph=graph)
     snapshots: list[TickSnapshot] = []
     steps = int(duration_s / FIXED_DT)
     for _ in range(steps):
@@ -121,11 +129,12 @@ def verify_session(
     movement_log: list[dict],
     interaction_log: list[dict],
     start_node: str,
+    graph: BuildingGraph | None = None,
 ) -> tuple[list[dict], list[str], float]:
     """Replays the scenario deterministically and samples hazard exposure at the
     trainee's reported node/timestamp - the server-authoritative source of truth for
     scoring. Returns (derived events, final recommended path, optimal baseline distance)."""
-    run = ScenarioRun.start(scenario)
+    run = ScenarioRun.start(scenario, graph=graph)
     movement_log = sorted(movement_log, key=lambda m: m["t"])
     events: list[dict] = [{"timestamp_s": 0.0, "kind": "session_start", "payload": {}}]
 

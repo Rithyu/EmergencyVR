@@ -42,6 +42,7 @@ class ScenarioConfig:
     scheduled_events: list[ScheduledEvent]
     requires_equipment_interaction: bool
     seed: int
+    building_id: str = "default"
 
 
 SCENARIOS: dict[str, ScenarioConfig] = {

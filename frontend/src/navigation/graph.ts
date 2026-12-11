@@ -50,8 +50,7 @@ export class BuildingGraph {
   corridors: CorridorDef[] = [];
   floorHeight: number;
 
-  constructor() {
-    const data = rawGraph as any;
+  constructor(data: any = rawGraph) {
     this.floorHeight = data.floor_height;
     this.rooms = data.rooms;
     this.corridors = data.corridors;
@@ -97,8 +96,35 @@ export function dist3(a: [number, number, number], b: [number, number, number]):
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
-let cached: BuildingGraph | null = null;
+export function exitNodeIds(graph: BuildingGraph): string[] {
+  return [...graph.nodes.values()].filter((n) => n.type === "exit").map((n) => n.id);
+}
+
+export function assemblyNodeIds(graph: BuildingGraph): string[] {
+  return [...graph.nodes.values()].filter((n) => n.type === "assembly").map((n) => n.id);
+}
+
+let defaultGraph: BuildingGraph | null = null;
+let active: BuildingGraph | null = null;
+
+/** Swaps the graph every consumer (rendering, pathfinding, the live
+ * simulation) reads via getBuildingGraph() - used to switch to a
+ * user-uploaded custom building's graph. Pass no argument to restore the
+ * built-in default building. */
+export function setActiveBuildingGraph(raw?: any): BuildingGraph {
+  if (raw === undefined) {
+    if (!defaultGraph) defaultGraph = new BuildingGraph();
+    active = defaultGraph;
+  } else {
+    active = new BuildingGraph(raw);
+  }
+  return active;
+}
+
 export function getBuildingGraph(): BuildingGraph {
-  if (!cached) cached = new BuildingGraph();
-  return cached;
+  if (!active) {
+    if (!defaultGraph) defaultGraph = new BuildingGraph();
+    active = defaultGraph;
+  }
+  return active;
 }

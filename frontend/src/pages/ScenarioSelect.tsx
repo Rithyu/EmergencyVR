@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
+
 import { api } from "@/services/api";
 import { ScenarioSummary } from "@/types/api";
 
@@ -27,6 +28,18 @@ export default function ScenarioSelect() {
         independent decisions can be evaluated.
       </p>
       {error && <p className="text-danger">{error}</p>}
+
+      <Link
+        to="/my-buildings"
+        className="mb-8 flex items-center justify-between rounded-lg border border-border bg-panel p-5 hover:border-accent"
+      >
+        <div>
+          <h2 className="text-lg font-semibold">Train on your own building</h2>
+          <p className="text-sm text-gray-400">Upload a blueprint of your own building and find the safest way out of it.</p>
+        </div>
+        <span className="rounded-md bg-accent px-4 py-2 text-sm font-medium">My Buildings</span>
+      </Link>
+
       <div className="grid grid-cols-2 gap-5">
         {scenarios.map((s) => (
           <div key={s.id} className="flex flex-col rounded-lg border border-border bg-panel p-5">

@@ -16,6 +16,7 @@ class ScenarioOut(BaseModel):
     requires_equipment_interaction: bool
     npc_count: int
     fire_source_count: int
+    building_id: str = "default"
 
 
 class FireSourceOut(BaseModel):
@@ -170,3 +171,66 @@ class ReplayOut(BaseModel):
     events: list[EventIn]
     hazard_timeline: list[dict[str, Any]]
     recommended_path: list[str]
+
+
+class BuildingCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=500)
+    graph: dict[str, Any]
+
+
+class RoomSummaryOut(BaseModel):
+    id: str
+    name: str
+    floor: int
+    flammable: str
+
+
+class BuildingSummaryOut(BaseModel):
+    id: str
+    name: str
+    description: str
+    is_builtin: bool
+    room_count: int
+    floor_count: int
+    created_at: str
+
+
+class BuildingDetailOut(BuildingSummaryOut):
+    graph: dict[str, Any]
+    rooms: list[RoomSummaryOut]
+
+
+class BuildingValidateIn(BaseModel):
+    graph: dict[str, Any]
+
+
+class BuildingValidateOut(BaseModel):
+    valid: bool
+    errors: list[str]
+    room_count: int
+    floor_count: int
+    exit_count: int
+    assembly_count: int
+
+
+class FireSourceIn(BaseModel):
+    node_id: str
+    intensity: float = 0.15
+    growth_rate: float = 0.06
+    fuel: float = 0.6
+    influence_radius: float = 14.0
+
+
+class CustomScenarioCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=500)
+    difficulty: Literal["beginner", "intermediate", "advanced"] = "intermediate"
+    guided: bool = True
+    objectives: list[str] = Field(default_factory=list)
+    estimated_minutes: int = 5
+    fire_sources: list[FireSourceIn] = Field(min_length=1)
+    npc_count: int = 0
+    npc_spawn_node: str
+    smoke_generation_rate: float = 0.3
+    requires_equipment_interaction: bool = False

@@ -2,7 +2,8 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import { buildGeometry } from "@/rendering/buildingGeometry";
+import { getBuildingGraph, setActiveBuildingGraph } from "@/navigation/graph";
+import { buildGeometry, computeStairShafts } from "@/rendering/buildingGeometry";
 import Building from "@/components/scene/Building";
 import FireAndSmoke from "@/components/scene/FireAndSmoke";
 import NPCs from "@/components/scene/NPCs";
@@ -24,6 +25,22 @@ import { XR, VRButton, Controllers } from "@react-three/xr";
 const CRITICAL_FIRE_RISK = 0.9;
 const CRITICAL_DWELL_S = 3;
 const ASSEMBLY_DWELL_S = 1.5;
+
+/** Picks a sensible place for the trainee to start: a room not itself on
+ * fire, preferring the scenario's configured NPC spawn room so trainees
+ * start among the simulated occupants. Generic over any building's node
+ * ids (not tied to the default college building's room names). */
+function pickStartNode(scenario: ScenarioFull): string {
+  const graph = getBuildingGraph();
+  const fireNodeIds = new Set(scenario.fire_sources.map((f) => f.node_id));
+  if (scenario.npc_spawn_node && !fireNodeIds.has(scenario.npc_spawn_node)) {
+    return scenario.npc_spawn_node;
+  }
+  for (const [id, node] of graph.nodes) {
+    if (node.type === "room" && !fireNodeIds.has(id)) return id;
+  }
+  return scenario.npc_spawn_node;
+}
 
 export default function SimulationPage() {
   const { scenarioId = "" } = useParams();
@@ -65,11 +82,17 @@ export default function SimulationPage() {
     (async () => {
       try {
         const full = await api.getScenarioFull(scenarioId);
-        const startNode = full.fire_sources.some((f) => f.node_id === "classroom_g1") ? "classroom_g2" : "classroom_g1";
+        if (full.building_id && full.building_id !== "default") {
+          const building = await api.getBuilding(full.building_id);
+          setActiveBuildingGraph(building.graph);
+        } else {
+          setActiveBuildingGraph();
+        }
+        const startNode = pickStartNode(full);
         const session = await api.createSession(traineeId, scenarioId, startNode);
         if (cancelled) return;
         setScenario(full);
-        init(full, session.id, session.start_node);
+        await init(full, session.id, session.start_node);
       } catch (err: any) {
         if (!cancelled) setError(err.message ?? "Failed to start session");
       }
@@ -119,6 +142,7 @@ export default function SimulationPage() {
   const quality = QUALITY_PRESETS[settings.graphicsQuality];
   const hoveredProp = props.find((p) => p.id === hoveredId);
   const wallsForCollision = useMemo(() => (graph ? buildGeometry(graph).walls : []), [graph]);
+  const stairShafts = useMemo(() => (graph ? computeStairShafts(graph) : []), [graph]);
 
   if (error) {
     return (
@@ -169,6 +193,7 @@ export default function SimulationPage() {
 
           <PlayerController
             walls={wallsForCollision}
+            stairShafts={stairShafts}
             floorHeight={graph.floorHeight}
             startPosition={startPos}
             paused={paused}
@@ -259,7 +284,8 @@ function SimulationTicker({
 
     if (triggered.current || state.outcome !== "in_progress") return;
 
-    if (state.playerNodeId === "assembly") {
+    const atAssembly = state.graph?.nodes.get(state.playerNodeId)?.type === "assembly";
+    if (atAssembly) {
       dwellAtAssembly.current += dt;
       if (dwellAtAssembly.current >= ASSEMBLY_DWELL_S) {
         triggered.current = true;

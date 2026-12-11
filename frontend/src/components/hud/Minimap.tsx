@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { BuildingGraph } from "@/navigation/graph";
 import { RouteResult } from "@/navigation/pathfinding";
@@ -16,20 +16,52 @@ interface MinimapProps {
 }
 
 const MAP_SIZE = 240;
-const WORLD_MIN_X = -8,
-  WORLD_MAX_X = 34,
-  WORLD_MIN_Z = -18,
-  WORLD_MAX_Z = 16;
+const WORLD_MARGIN = 4;
 
-function worldToMap(x: number, z: number): [number, number] {
-  const mx = ((x - WORLD_MIN_X) / (WORLD_MAX_X - WORLD_MIN_X)) * MAP_SIZE;
-  const mz = ((z - WORLD_MIN_Z) / (WORLD_MAX_Z - WORLD_MIN_Z)) * MAP_SIZE;
-  return [mx, mz];
+interface WorldBounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/** Computes the minimap's world-space bounds from the building's actual
+ * footprint (every room/corridor rect corner and node position), instead of
+ * a fixed box sized for the default college building - so any custom
+ * building's minimap fits its own floor plan. */
+function computeWorldBounds(graph: BuildingGraph): WorldBounds {
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
+
+  for (const shape of [...graph.rooms, ...graph.corridors]) {
+    const [x0, z0, x1, z1] = shape.rect;
+    minX = Math.min(minX, x0);
+    maxX = Math.max(maxX, x1);
+    minZ = Math.min(minZ, z0);
+    maxZ = Math.max(maxZ, z1);
+  }
+  for (const n of graph.nodes.values()) {
+    minX = Math.min(minX, n.pos[0]);
+    maxX = Math.max(maxX, n.pos[0]);
+    minZ = Math.min(minZ, n.pos[2]);
+    maxZ = Math.max(maxZ, n.pos[2]);
+  }
+  if (!Number.isFinite(minX)) return { minX: -10, maxX: 10, minZ: -10, maxZ: 10 };
+  return { minX: minX - WORLD_MARGIN, maxX: maxX + WORLD_MARGIN, minZ: minZ - WORLD_MARGIN, maxZ: maxZ + WORLD_MARGIN };
 }
 
 export default function Minimap({ graph, fire, smoke, blockedEdges, playerPos, route, showRoute }: MinimapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerFloor = Math.round(playerPos[1] / graph.floorHeight);
+  const bounds = useMemo(() => computeWorldBounds(graph), [graph]);
+
+  function worldToMap(x: number, z: number): [number, number] {
+    const mx = ((x - bounds.minX) / (bounds.maxX - bounds.minX)) * MAP_SIZE;
+    const mz = ((z - bounds.minZ) / (bounds.maxZ - bounds.minZ)) * MAP_SIZE;
+    return [mx, mz];
+  }
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -102,9 +134,8 @@ export default function Minimap({ graph, fire, smoke, blockedEdges, playerPos, r
       ctx.lineWidth = 1;
     }
 
-    for (const exitId of ["exit_a", "exit_b"]) {
-      const node = graph.nodes.get(exitId);
-      if (!node) continue;
+    for (const node of graph.nodes.values()) {
+      if (node.type !== "exit" || node.floor !== playerFloor) continue;
       const [mx, mz] = worldToMap(node.pos[0], node.pos[2]);
       ctx.fillStyle = "#2fa86a";
       ctx.fillRect(mx - 4, mz - 4, 8, 8);
@@ -118,7 +149,7 @@ export default function Minimap({ graph, fire, smoke, blockedEdges, playerPos, r
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = 2;
     ctx.stroke();
-  }, [graph, fire.nodeIntensity, smoke.density, blockedEdges, playerPos, route, showRoute, playerFloor]);
+  }, [graph, fire.nodeIntensity, smoke.density, blockedEdges, playerPos, route, showRoute, playerFloor, bounds]);
 
   return (
     <div className="rounded-lg border border-border bg-panel/90 p-2 shadow-lg">

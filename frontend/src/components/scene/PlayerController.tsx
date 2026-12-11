@@ -2,8 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
-import { STAIR_BOUNDS } from "@/rendering/buildingGeometry";
-import { WallSegment } from "@/rendering/buildingGeometry";
+import { StairShaft, WallSegment } from "@/rendering/buildingGeometry";
 
 const EYE_HEIGHT = 1.65;
 const CROUCH_HEIGHT = 1.0;
@@ -19,6 +18,7 @@ export interface PlayerControllerHandle {
 
 interface PlayerControllerProps {
   walls: WallSegment[];
+  stairShafts: StairShaft[];
   floorHeight: number;
   startPosition: [number, number, number];
   paused: boolean;
@@ -32,6 +32,7 @@ interface PlayerControllerProps {
 
 export default function PlayerController({
   walls,
+  stairShafts,
   floorHeight,
   startPosition,
   paused,
@@ -115,10 +116,11 @@ export default function PlayerController({
   }
 
   function floorYAt(x: number, z: number): number {
-    const { x0, x1, z0, z1 } = STAIR_BOUNDS;
-    if (x >= x0 - 0.3 && x <= x1 + 0.3 && z >= z0 - 0.2 && z <= z1 + 0.2) {
-      const t = Math.max(0, Math.min(1, (z - z0) / (z1 - z0)));
-      return t * floorHeight;
+    for (const { x0, x1, z0, z1, baseY, riseY } of stairShafts) {
+      if (x >= x0 - 0.3 && x <= x1 + 0.3 && z >= z0 - 0.2 && z <= z1 + 0.2) {
+        const t = Math.max(0, Math.min(1, (z - z0) / (z1 - z0)));
+        return baseY + t * riseY;
+      }
     }
     return Math.round(position.current.y / floorHeight) * floorHeight;
   }

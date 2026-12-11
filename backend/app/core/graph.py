@@ -50,10 +50,7 @@ class BuildingGraph:
         return math.dist(na, nb)
 
 
-def load_building_graph(path: Path = ASSET_PATH) -> BuildingGraph:
-    with open(path, "r", encoding="utf-8") as f:
-        raw = json.load(f)
-
+def parse_building_graph(raw: dict) -> BuildingGraph:
     graph = BuildingGraph()
     room_fuel = {r["id"]: (r["fuel"], r["flammable"]) for r in raw["rooms"]}
 
@@ -77,6 +74,12 @@ def load_building_graph(path: Path = ASSET_PATH) -> BuildingGraph:
         graph.adjacency.setdefault(e["b"], []).append(edge)
 
     return graph
+
+
+def load_building_graph(path: Path = ASSET_PATH) -> BuildingGraph:
+    with open(path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+    return parse_building_graph(raw)
 
 
 _CACHED: BuildingGraph | None = None

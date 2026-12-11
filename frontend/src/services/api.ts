@@ -2,6 +2,10 @@ import type {
   AdaptiveDecision,
   AssessmentOut,
   BenchmarkDetail,
+  BuildingDetail,
+  BuildingSummary,
+  BuildingValidateResult,
+  CustomScenarioCreate,
   EventPayload,
   MovementSamplePayload,
   Preferences,
@@ -85,4 +89,15 @@ export const api = {
 
   runBenchmark: () => request<BenchmarkDetail>("/benchmarks/run", { method: "POST" }),
   getLatestBenchmark: () => request<BenchmarkDetail>("/benchmarks/latest"),
+
+  listBuildings: () => request<BuildingSummary[]>("/buildings"),
+  getBuilding: (id: string) => request<BuildingDetail>(`/buildings/${id}`),
+  validateBuilding: (graph: Record<string, any>) =>
+    request<BuildingValidateResult>("/buildings/validate", { method: "POST", body: JSON.stringify({ graph }) }),
+  createBuilding: (name: string, description: string, graph: Record<string, any>) =>
+    request<BuildingDetail>("/buildings", { method: "POST", body: JSON.stringify({ name, description, graph }) }),
+  deleteBuilding: (id: string) => request<void>(`/buildings/${id}`, { method: "DELETE" }),
+  listBuildingScenarios: (buildingId: string) => request<ScenarioFull[]>(`/buildings/${buildingId}/scenarios`),
+  createBuildingScenario: (buildingId: string, payload: CustomScenarioCreate) =>
+    request<ScenarioFull>(`/buildings/${buildingId}/scenarios`, { method: "POST", body: JSON.stringify(payload) }),
 };

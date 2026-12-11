@@ -9,7 +9,50 @@ export const WALL_HEIGHT = 3.2;
 export const WALL_THICK = 0.18;
 export const DOOR_WIDTH = 1.6;
 export const DOOR_HEIGHT = 2.15;
-export const STAIR_BOUNDS = { x0: 27, x1: 29, z0: 9, z1: 13 };
+
+export interface StairShaft {
+  id: string;
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  baseY: number;
+  riseY: number;
+}
+
+/** Derives every staircase's footprint and vertical rise from "stair"-type
+ * edges (connecting two different-floor nodes) and the lower node's own
+ * room rect - generic over any number of staircases/floors, instead of a
+ * single box sized for the default building's one staircase. */
+export function computeStairShafts(graph: BuildingGraph): StairShaft[] {
+  const rectById = new Map(graph.rooms.map((r) => [r.id, r.rect] as const));
+  const shafts: StairShaft[] = [];
+
+  for (const edge of graph.edges) {
+    if (edge.type !== "stair") continue;
+    const a = graph.nodes.get(edge.a);
+    const b = graph.nodes.get(edge.b);
+    if (!a || !b || a.floor === b.floor) continue;
+
+    const lowerId = a.floor < b.floor ? edge.a : edge.b;
+    const rect = rectById.get(lowerId);
+    if (!rect) continue;
+
+    const [rx0, rz0, rx1, rz1] = rect;
+    const inset = Math.min(1, (rx1 - rx0) / 4, (rz1 - rz0) / 4);
+    shafts.push({
+      id: edge.id,
+      x0: rx0 + inset,
+      x1: rx1 - inset,
+      z0: rz0 + inset,
+      z1: rz1 - inset,
+      baseY: Math.min(a.floor, b.floor) * graph.floorHeight,
+      riseY: Math.abs(a.floor - b.floor) * graph.floorHeight,
+    });
+  }
+
+  return shafts;
+}
 
 export interface WallSegment {
   id: string;
@@ -161,13 +204,13 @@ export function buildGeometry(graph: BuildingGraph): BuildingGeometry {
     const [x0, z0, x1, z1] = room.rect;
 
     roomFloors.push({
-      id: `floor-${room.id}`,
+      id: `room-floor-${room.id}`,
       center: [(x0 + x1) / 2, floorY, (z0 + z1) / 2],
       size: [x1 - x0, 0.1, z1 - z0],
     });
-    if (room.id !== "stair_bottom" && room.id !== "stair_top") {
+    if (graph.nodes.get(room.id)?.type !== "stair") {
       ceilings.push({
-        id: `ceiling-${room.id}`,
+        id: `room-ceiling-${room.id}`,
         center: [(x0 + x1) / 2, floorY + WALL_HEIGHT, (z0 + z1) / 2],
         size: [x1 - x0, 0.1, z1 - z0],
       });
@@ -186,32 +229,37 @@ export function buildGeometry(graph: BuildingGraph): BuildingGeometry {
     const floorY = corridor.floor * graph.floorHeight;
     const [x0, z0, x1, z1] = corridor.rect;
     corridorFloors.push({
-      id: `floor-${corridor.id}`,
+      id: `corridor-floor-${corridor.id}`,
       center: [(x0 + x1) / 2, floorY, (z0 + z1) / 2],
       size: [x1 - x0, 0.1, z1 - z0],
     });
-    ceilings.push({ id: `ceiling-${corridor.id}`, center: [(x0 + x1) / 2, floorY + WALL_HEIGHT, (z0 + z1) / 2], size: [x1 - x0, 0.1, z1 - z0] });
+    ceilings.push({
+      id: `corridor-ceiling-${corridor.id}`,
+      center: [(x0 + x1) / 2, floorY + WALL_HEIGHT, (z0 + z1) / 2],
+      size: [x1 - x0, 0.1, z1 - z0],
+    });
 
     const y = floorY + WALL_HEIGHT / 2;
     walls.push({ id: `${corridor.id}-west-cap`, center: [x0, y, (z0 + z1) / 2], size: [WALL_THICK, WALL_HEIGHT, z1 - z0] });
     walls.push({ id: `${corridor.id}-east-cap`, center: [x1, y, (z0 + z1) / 2], size: [WALL_THICK, WALL_HEIGHT, z1 - z0] });
   }
 
-  // Staircase: a straight run of ascending step-boxes within the stair
-  // landing footprint, rising the full floor height over a 4m run.
+  // Staircases: a straight run of ascending step-boxes within each stair
+  // shaft's footprint, rising its full floor-to-floor height.
   const stairSteps: StairStep[] = [];
   const stepCount = 16;
-  const riser = graph.floorHeight / stepCount;
-  const { x0: stairX0, x1: stairX1, z0: stairZ0, z1: stairZ1 } = STAIR_BOUNDS;
-  const stepDepth = (stairZ1 - stairZ0) / stepCount;
-  for (let i = 0; i < stepCount; i++) {
-    const z = stairZ0 + stepDepth * (i + 0.5);
-    const height = riser * (i + 1);
-    stairSteps.push({
-      id: `stair-step-${i}`,
-      center: [(stairX0 + stairX1) / 2, height / 2, z],
-      size: [stairX1 - stairX0, height, stepDepth],
-    });
+  for (const shaft of computeStairShafts(graph)) {
+    const riser = shaft.riseY / stepCount;
+    const stepDepth = (shaft.z1 - shaft.z0) / stepCount;
+    for (let i = 0; i < stepCount; i++) {
+      const z = shaft.z0 + stepDepth * (i + 0.5);
+      const height = riser * (i + 1);
+      stairSteps.push({
+        id: `stair-step-${shaft.id}-${i}`,
+        center: [(shaft.x0 + shaft.x1) / 2, shaft.baseY + height / 2, z],
+        size: [shaft.x1 - shaft.x0, height, stepDepth],
+      });
+    }
   }
 
   return { walls, doors, roomFloors, corridorFloors, ceilings, stairSteps };
